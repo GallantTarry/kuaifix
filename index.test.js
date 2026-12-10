@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fixMarkdownText, fixTargets } from './index.js';
+import { parseArgs } from './cli.js';
+
+const FENCE = '`'.repeat(3);
 
 test('unwraps redundant self-linked http and https URLs', () => {
     const input = [
@@ -36,17 +39,17 @@ test('codeOnly mode only touches fenced code blocks and inline code', () => {
     const input = [
         'Prose link: [https://prose.example.com](https://prose.example.com)',
         'Inline code: `[https://inline.example.com](https://inline.example.com)`',
-        '```js',
+        `${FENCE}js`,
         "fetch('[https://code.example.com](https://code.example.com)');",
-        '```',
+        FENCE,
     ].join('\n');
 
     const expected = [
         'Prose link: [https://prose.example.com](https://prose.example.com)',
         'Inline code: `https://inline.example.com`',
-        '```js',
+        `${FENCE}js`,
         "fetch('https://code.example.com');",
-        '```',
+        FENCE,
     ].join('\n');
 
     const result = fixMarkdownText(input, { codeOnly: true });
@@ -55,7 +58,7 @@ test('codeOnly mode only touches fenced code blocks and inline code', () => {
 });
 
 test('recursively fixes markdown files and ignores node_modules', () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fix-md-url-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kuaifix-'));
     try {
         const docsDir = path.join(tmpDir, 'docs');
         const nmDir = path.join(tmpDir, 'node_modules');
@@ -80,4 +83,17 @@ test('recursively fixes markdown files and ignores node_modules', () => {
     } finally {
         fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+});
+
+test('CLI short syntax routes watch, clip, and file modes properly', () => {
+    assert.equal(parseArgs([]).mode, 'watch');
+    assert.deepEqual(
+        { mode: parseArgs(['-C']).mode, codeOnly: parseArgs(['-C']).codeOnly },
+        { mode: 'watch', codeOnly: true }
+    );
+    assert.equal(parseArgs(['c']).mode, 'clip');
+    assert.equal(parseArgs(['clip', '--code']).mode, 'clip');
+    assert.equal(parseArgs(['.']).mode, 'files');
+    assert.deepEqual(parseArgs(['docs/', 'README.md']).targets, ['docs/', 'README.md']);
+    assert.equal(parseArgs(['--check']).mode, 'files');
 });

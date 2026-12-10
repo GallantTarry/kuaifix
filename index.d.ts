@@ -3,19 +3,15 @@ export declare const DEFAULT_IGNORE_DIRS: string[];
 export declare const SELF_LINK_REGEX: RegExp;
 
 export interface FixTextOptions {
-    /** Only unwrap URLs inside fenced code blocks and inline code spans. */
     codeOnly?: boolean;
 }
 
 export interface FixTextResult {
-    /** Transformed Markdown content. */
     content: string;
-    /** Number of unwrapped self-linked URLs. */
     count: number;
 }
 
 export interface FixFileOptions extends FixTextOptions {
-    /** Preview changes without writing back to disk. */
     dryRun?: boolean;
 }
 
@@ -26,9 +22,7 @@ export interface FixFileResult {
 }
 
 export interface FixTargetsOptions extends FixFileOptions {
-    /** File extensions to scan (default: ['.md', '.mdx', '.markdown']). */
     extensions?: string[];
-    /** Directory names to skip while scanning recursively. */
     ignoreDirs?: string[];
 }
 
@@ -40,26 +34,39 @@ export interface FixTargetsReport {
     missing: string[];
 }
 
-/**
- * Unwrap redundant self-linked URLs in raw Markdown text.
- */
+export interface FixClipboardResult {
+    changed: boolean;
+    count: number;
+    content: string;
+}
+
+export interface WatchClipboardOptions extends FixTextOptions {
+    interval?: number;
+    onReady?: () => void;
+    onFix?: (event: { count: number; content: string }) => void;
+    onError?: (err: Error) => void;
+}
+
 export declare function fixMarkdownText(
     content: string,
     options?: FixTextOptions
 ): FixTextResult;
 
-/**
- * Fix a single Markdown file on disk.
- */
 export declare function fixFile(
     filePath: string,
     options?: FixFileOptions
 ): FixFileResult;
 
-/**
- * Recursively scan and fix target files or directories.
- */
 export declare function fixTargets(
     targets?: string[],
     options?: FixTargetsOptions
 ): FixTargetsReport;
+
+export declare function readClipboard(): string;
+export declare function writeClipboard(text: string): void;
+export declare function fixClipboard(
+    options?: FixFileOptions
+): FixClipboardResult;
+export declare function watchClipboard(
+    options?: WatchClipboardOptions
+): () => void;

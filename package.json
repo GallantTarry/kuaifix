@@ -1,7 +1,7 @@
 {
-  "name": "fix-md-url",
+  "name": "kuaifix",
   "version": "1.0.0",
-  "description": "A zero-dependency CLI & library to unwrap redundant self-linked URLs like [https://...](https://...) in Markdown files.",
+  "description": "A zero-dependency CLI & clipboard auto-fixer to unwrap redundant self-linked URLs like [https://...](https://...) in Markdown.",
   "type": "module",
   "main": "./index.js",
   "types": "./index.d.ts",
@@ -12,10 +12,12 @@
     }
   },
   "bin": {
-    "fix-md-url": "./cli.js"
+    "kf": "./cli.js",
+    "kuaifix": "./cli.js"
   },
   "files": [
     "cli.js",
+    "clipboard.js",
     "index.js",
     "index.d.ts",
     "README.md",
@@ -32,6 +34,8 @@
     "url",
     "link",
     "cli",
+    "clipboard",
+    "watch",
     "formatter",
     "fix",
     "paste"
@@ -43,10 +47,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GallantTarry/fix-md-url.git"
+    "url": "git+https://github.com/GallantTarry/kuaifix.git"
   },
   "bugs": {
-    "url": "https://github.com/GallantTarry/fix-md-url/issues"
+    "url": "https://github.com/GallantTarry/kuaifix/issues"
   },
-  "homepage": "https://github.com/GallantTarry/fix-md-url#readme"
+  "homepage": "https://github.com/GallantTarry/kuaifix#readme"
 }

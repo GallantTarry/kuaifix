@@ -163,3 +163,9 @@ export function fixTargets(targets = ['.'], options = {}) {
         missing,
     };
 }
+export {
+    readClipboard,
+    writeClipboard,
+    fixClipboard,
+    watchClipboard,
+} from './clipboard.js';
