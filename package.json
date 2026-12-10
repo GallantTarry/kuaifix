@@ -1,0 +1,52 @@
+{
+  "name": "fix-md-url",
+  "version": "1.0.0",
+  "description": "A zero-dependency CLI & library to unwrap redundant self-linked URLs like [https://...](https://...) in Markdown files.",
+  "type": "module",
+  "main": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "bin": {
+    "fix-md-url": "./cli.js"
+  },
+  "files": [
+    "cli.js",
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "markdown",
+    "md",
+    "url",
+    "link",
+    "cli",
+    "formatter",
+    "fix",
+    "paste"
+  ],
+  "author": "GallantTarry",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/GallantTarry/fix-md-url.git"
+  },
+  "bugs": {
+    "url": "https://github.com/GallantTarry/fix-md-url/issues"
+  },
+  "homepage": "https://github.com/GallantTarry/fix-md-url#readme"
+}

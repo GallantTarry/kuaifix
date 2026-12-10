@@ -1,0 +1,2 @@
+# Ensure executable CLI entrypoint always uses LF (prevents `env: node\r` error on macOS/Linux)
+cli.js text eol=lf
