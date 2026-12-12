@@ -1,6 +1,6 @@
 {
   "name": "kuaifix",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A zero-dependency CLI & clipboard auto-fixer to unwrap redundant self-linked URLs like [https://...](https://...) in Markdown.",
   "type": "module",
   "main": "./index.js",
@@ -52,5 +52,8 @@
   "bugs": {
     "url": "https://github.com/GallantTarry/kuaifix/issues"
   },
-  "homepage": "https://github.com/GallantTarry/kuaifix#readme"
+  "homepage": "https://github.com/GallantTarry/kuaifix#readme",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  }
 }

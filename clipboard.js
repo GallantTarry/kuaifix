@@ -7,6 +7,37 @@ function encodePowerShell(script) {
     return Buffer.from(script, 'utf16le').toString('base64');
 }
 
+function extractClixmlErrors(xml) {
+    return [...xml.matchAll(/<S S="Error">([\s\S]*?)<\/S>/g)]
+        .map((m) =>
+            m[1]
+                .replace(/_x000D__x000A_|_x000A_|_x000D_/g, '\n')
+                .replace(/&lt;/g, '<')
+                .replace(/&gt;/g, '>')
+                .replace(/&quot;/g, '"')
+                .replace(/&apos;/g, "'")
+                .replace(/&amp;/g, '&')
+                .trim()
+        )
+        .filter(Boolean)
+        .join('\n');
+}
+
+function parseStderrMessage(raw) {
+    const cleaned = (raw ?? '').replace(/^#<\s*CLIXML\r?\n?/gm, '').trim();
+    if (!cleaned) return '';
+    if (cleaned.startsWith('<Objs')) {
+        return extractClixmlErrors(cleaned);
+    }
+    return cleaned;
+}
+
+function isEmptyLinuxClipboardError(msg) {
+    return /nothing is copied|no suitable type|target .* not available|clipboard is empty/i.test(
+        msg ?? ''
+    );
+}
+
 function runSync(cmd, args, input) {
     const res = spawnSync(cmd, args, {
         input,
@@ -16,31 +47,45 @@ function runSync(cmd, args, input) {
     });
     if (res.error) throw res.error;
     if (res.status !== 0) {
-        const msg = res.stderr?.trim() || `${cmd} exited with code ${res.status}`;
+        const msg =
+            parseStderrMessage(res.stderr) ||
+            `${cmd} exited with code ${res.status}`;
         throw new Error(msg);
     }
     return res.stdout ?? '';
 }
 
 function runLinuxClipboard(mode, input) {
-    if (process.env.WAYLAND_DISPLAY) {
-        return mode === 'read'
-            ? runSync('wl-paste', ['--no-newline'])
-            : runSync('wl-copy', [], input);
-    }
+    const exec = () => {
+        if (process.env.WAYLAND_DISPLAY) {
+            return mode === 'read'
+                ? runSync('wl-paste', ['--no-newline'])
+                : runSync('wl-copy', [], input);
+        }
+        try {
+            return mode === 'read'
+                ? runSync('xclip', ['-o', '-selection', 'clipboard'])
+                : runSync('xclip', ['-selection', 'clipboard'], input);
+        } catch (err) {
+            if (err.code !== 'ENOENT') throw err;
+            return mode === 'read'
+                ? runSync('xsel', ['--clipboard', '--output'])
+                : runSync('xsel', ['--clipboard', '--input'], input);
+        }
+    };
+
     try {
-        return mode === 'read'
-            ? runSync('xclip', ['-o', '-selection', 'clipboard'])
-            : runSync('xclip', ['-selection', 'clipboard'], input);
+        return exec();
     } catch (err) {
-        if (err.code !== 'ENOENT') throw err;
-        return mode === 'read'
-            ? runSync('xsel', ['--clipboard', '--output'])
-            : runSync('xsel', ['--clipboard', '--input'], input);
+        if (mode === 'read' && isEmptyLinuxClipboardError(err.message)) {
+            return '';
+        }
+        throw err;
     }
 }
 
 const WIN_READ_SCRIPT = `
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 for ($i = 0; $i -lt 3; $i++) {
     try {
@@ -57,6 +102,7 @@ for ($i = 0; $i -lt 3; $i++) {
 `;
 
 const WIN_WRITE_SCRIPT = `
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 $b64 = [Console]::In.ReadToEnd().Trim()
 if ($b64.Length -gt 0) {
@@ -132,6 +178,7 @@ export function fixClipboard(options = {}) {
 
 function buildWinWatchScript(interval) {
     return `
+$ProgressPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @"
 using System.Runtime.InteropServices;
@@ -233,16 +280,71 @@ export function watchClipboard(options = {}) {
             }
         });
 
+        let stderrBuffer = '';
         child.stderr.setEncoding('utf8');
-        child.stderr.on('data', (msg) => {
-            const trimmed = msg.trim();
-            if (trimmed && !stopped) {
-                onError?.(new Error(trimmed));
+        child.stderr.on('data', (chunk) => {
+            if (stopped) return;
+            stderrBuffer += chunk;
+            stderrBuffer = stderrBuffer.replace(/^#<\s*CLIXML\r?\n?/gm, '');
+
+            while (stderrBuffer.length > 0) {
+                const trimmedStart = stderrBuffer.trimStart();
+                if (!trimmedStart) {
+                    stderrBuffer = '';
+                    break;
+                }
+
+                if (trimmedStart.startsWith('<Objs')) {
+                    const endIdx = stderrBuffer.indexOf('</Objs>');
+                    if (endIdx === -1) break;
+
+                    const xmlBlock = stderrBuffer.slice(
+                        0,
+                        endIdx + '</Objs>'.length
+                    );
+                    stderrBuffer = stderrBuffer.slice(
+                        endIdx + '</Objs>'.length
+                    );
+
+                    const errMsg = extractClixmlErrors(xmlBlock);
+                    if (errMsg) {
+                        onError?.(new Error(errMsg));
+                    }
+                    continue;
+                }
+
+                const nlIdx = stderrBuffer.indexOf('\n');
+                if (nlIdx === -1) break;
+
+                const line = stderrBuffer.slice(0, nlIdx).trim();
+                stderrBuffer = stderrBuffer.slice(nlIdx + 1);
+                if (line && !/^#<\s*CLIXML$/.test(line)) {
+                    onError?.(new Error(line));
+                }
+            }
+        });
+
+        child.stderr.on('end', () => {
+            if (stopped) return;
+            const errMsg = parseStderrMessage(stderrBuffer);
+            stderrBuffer = '';
+            if (errMsg) {
+                onError?.(new Error(errMsg));
             }
         });
 
         child.on('error', (err) => {
             if (!stopped) onError?.(err);
+        });
+
+        child.on('exit', (code, signal) => {
+            if (!stopped && code !== 0) {
+                onError?.(
+                    new Error(
+                        `Clipboard watcher exited unexpectedly (code: ${code ?? 'null'}, signal: ${signal ?? 'none'})`
+                    )
+                );
+            }
         });
 
         return () => {

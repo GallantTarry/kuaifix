@@ -36,7 +36,7 @@ function fixCodeOnly(markdown) {
     for (let i = 0; i < parts.length; i += 2) {
         const line = parts[i];
         if (!inFence) {
-            const openMatch = line.match(/^\s*(`{3,}|~{3,})/);
+            const openMatch = line.match(/^\s*(`{3,}(?=[^`]*$)|~{3,})/);
             if (openMatch) {
                 inFence = true;
                 fenceChar = openMatch[1][0];
@@ -163,6 +163,7 @@ export function fixTargets(targets = ['.'], options = {}) {
         missing,
     };
 }
+
 export {
     readClipboard,
     writeClipboard,

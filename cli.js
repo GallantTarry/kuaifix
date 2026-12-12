@@ -223,20 +223,29 @@ function runFilesMode(opts) {
         return;
     }
 
-    const action = opts.dryRun ? 'Found' : 'Fixed';
-    console.log(
-        `${action} ${report.totalReplacements} URL(s) across ${report.filesChanged} of ${report.filesScanned} file(s).`
-    );
+    if (!opts.quiet) {
+        const action = opts.dryRun ? 'Found' : 'Fixed';
+        console.log(
+            `${action} ${report.totalReplacements} URL(s) across ${report.filesChanged} of ${report.filesScanned} file(s).`
+        );
+    }
 
     if (opts.check) {
         process.exit(1);
     }
 }
 
-const isDirectRun =
-    process.argv[1] &&
-    fs.realpathSync(process.argv[1]) ===
-    fs.realpathSync(new URL(import.meta.url));
+const isDirectRun = (() => {
+    try {
+        return (
+            Boolean(process.argv[1]) &&
+            fs.realpathSync.native(process.argv[1]) ===
+            fs.realpathSync.native(new URL(import.meta.url))
+        );
+    } catch {
+        return false;
+    }
+})();
 
 if (isDirectRun) {
     try {
